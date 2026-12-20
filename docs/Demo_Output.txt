@@ -1,0 +1,70 @@
+# Output of run-demo.sh, captured 19 December 2026 (OpenJDK 21)
+
+
+== LHM Practice Management System - Estimate Treatment Cost (A2 demonstration)
+
+== 1. Happy-day scenario: self-paying client, course TC-1001
+  createEstimate(TC-1001) returned EST-0001
+  Two charges added. calculateEstimate(EST-0001) = GBP 435.00
+  Client agreed: recordClientDecision(EST-0001, true)
+  EST-0001, revision 1, status ACCEPTED
+  Course TC-1001 | Client Amira Hassan (C-001) | Contact practitioner Dr Sarah Collins
+  Payer: the client (self-pay)
+  ---------------------------------------------------------------------------------------------------------
+  #   Category     Description                      Details                                Base     Amount
+  1   CONSULTATION Physiotherapy assessment         3 session(s) x 120.00                360.00     360.00
+  2   MEDICINE     Anti-inflammatory tablets        30 unit(s) x 2.50                     75.00      75.00
+  ---------------------------------------------------------------------------------------------------------
+  Estimated total cost: GBP 435.00   (decision recorded 2026-12-19)
+
+== 2. Insured client rejects the estimate, then Revise Cost Estimate (TC-1002)
+  calculateEstimate(EST-0002) = GBP 4679.50  (Thames surcharges: 10% consultation, 15% operation, 5% medicine)
+  EST-0002, revision 1, status CALCULATED
+  Course TC-1002 | Client James Whitfield (C-002) | Contact practitioner Dr Omar Farouk
+  Payer: Thames Health Insurance policy POL-7781
+  ---------------------------------------------------------------------------------------------------------
+  #   Category     Description                      Details                                Base     Amount
+  1   CONSULTATION Orthopaedic consultation         2 session(s) x 150.00                300.00     330.00
+  2   OPERATION    Knee arthroscopy                 2500.00 + 3 practitioner(s) x 4.    3700.00    4255.00
+  3   MEDICINE     Tetanus vaccine                  2 unit(s) x 45.00                     90.00      94.50
+  ---------------------------------------------------------------------------------------------------------
+  Estimated total cost: GBP 4679.50
+  Client rejected: status is now REJECTED
+  reviseEstimate(EST-0002): back to DRAFT as revision 2, charges kept
+  Charge 2 replaced by an operation with two practitioners. New total = GBP 4219.50
+  EST-0002, revision 2, status ACCEPTED
+  Course TC-1002 | Client James Whitfield (C-002) | Contact practitioner Dr Omar Farouk
+  Payer: Thames Health Insurance policy POL-7781
+  ---------------------------------------------------------------------------------------------------------
+  #   Category     Description                      Details                                Base     Amount
+  1   CONSULTATION Orthopaedic consultation         2 session(s) x 150.00                300.00     330.00
+  3   MEDICINE     Tetanus vaccine                  2 unit(s) x 45.00                     90.00      94.50
+  4   OPERATION    Knee arthroscopy (reduced team)  2500.00 + 2 practitioner(s) x 4.    3300.00    3795.00
+  ---------------------------------------------------------------------------------------------------------
+  Estimated total cost: GBP 4219.50   (decision recorded 2026-12-19)
+
+== 3. Alternate steps: each is refused by an OCL constraint
+  1.1 course not found: createEstimate("TC-9999")
+      -> refused by pre PRE1 courseExists: An estimate can only be created for a known treatment course (alternate step 1.1).
+  1.1 course already has an estimate: createEstimate(TC-1001)
+      -> refused by pre PRE2 noEstimateYet: A course is costed once; a rejected estimate is revised, not replaced (alternate step 1.1).
+  3.1 item details not valid: a medicine with quantity 0
+      -> refused by inv INV16 validMedicine: The unit price is not negative and the quantity is above zero (scenario alternate step 3.1).
+  5.1 no treatment item entered: calculateEstimate(EST-0003)
+      -> refused by pre PRE7 hasCharges: An estimate needs at least one charge before it can be calculated (alternate step 5.1).
+  1.2 decision before calculation: recordClientDecision(EST-0003, true)
+      -> refused by pre PRE8 estimateIsCalculated: The client can only decide on a calculated estimate (inferred rule I3, alternate step 1.2).
+  A6 an accepted estimate cannot be changed: addCharge(EST-0001, ...)
+      -> refused by pre PRE4 estimateIsDraft: Charges can only be changed, and the total only calculated, while the estimate is a draft; an accepted estimate cannot be changed (assumption A6).
+  unknown estimate: getEstimate("EST-0999")
+      -> refused by pre PRE3 estimateExists: Every operation on an estimate needs an estimate with that number.
+
+== 4. Bridge pattern: one operation charge, two pricing implementors
+  Base amount (procedure fee + 2 practitioners): GBP 2400.00
+  Priced by SelfPayPricingPolicy:                  GBP 2400.00
+  Priced by InsurancePricingPolicy (Thames, 15%):  GBP 2760.00
+  Priced by InsurancePricingPolicy (Albion, 20%):  GBP 2880.00
+  The charge class did not change; only the implementor behind the bridge did.
+
+== 5. OCL invariant check over the whole system
+  All class invariants hold for 4 courses and their estimates.

@@ -1,0 +1,8 @@
+# Output of run-tests.sh, captured 19 December 2026 (OpenJDK 21, JUnit 4.13.2)
+
+JUnit version 4.13.2
+.............................................................................
+Time: 0.108
+
+OK (77 tests)
+
